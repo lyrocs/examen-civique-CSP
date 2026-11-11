@@ -1,11 +1,28 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import type { Question } from '@/lib/questions'
+import { useState } from 'react'
+import type { Difficulty, Question } from '@/lib/questions'
 import s from './Quiz.module.css'
 
 const LETTERS = ['A', 'B', 'C', 'D']
 const QUESTIONS_PER_QUIZ = 40
+
+const DIFFICULTIES: Array<{
+  id: Difficulty
+  label: string
+  description: string
+}> = [
+  {
+    id: 'easy',
+    label: 'Facile',
+    description: 'Les réponses actuelles, avec des choix bien distincts.',
+  },
+  {
+    id: 'hard',
+    label: 'Difficile',
+    description: 'Les mêmes questions, avec des réponses proches et moins évidentes.',
+  },
+]
 
 // Partial Fisher–Yates: uniform random sample of `count` questions without repeats.
 function pickRandom(pool: Question[], count: number): Question[] {
@@ -21,42 +38,76 @@ function pickRandom(pool: Question[], count: number): Question[] {
 type Props = { pool: Question[] }
 
 export function Quiz({ pool }: Props) {
-  // Drawn after mount: sampling during render would differ between server and client and break hydration.
-  const [questions, setQuestions] = useState<Question[] | null>(null)
+  const [difficulty, setDifficulty] = useState<Difficulty | null>(null)
+  const [questions, setQuestions] = useState<Question[]>([])
   const [index, setIndex] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
   const [score, setScore] = useState(0)
   const [finished, setFinished] = useState(false)
 
-  useEffect(() => {
+  function start(nextDifficulty: Difficulty) {
     setQuestions(pickRandom(pool, QUESTIONS_PER_QUIZ))
-  }, [pool])
-
-  if (questions === null) return <section className={s.card} aria-busy="true" />
-
-  const total = questions.length
-
-  function restart() {
-    setQuestions(pickRandom(pool, QUESTIONS_PER_QUIZ))
+    setDifficulty(nextDifficulty)
     setIndex(0)
     setSelected(null)
     setScore(0)
     setFinished(false)
   }
 
+  function changeDifficulty() {
+    setDifficulty(null)
+    setQuestions([])
+    setIndex(0)
+    setSelected(null)
+    setScore(0)
+    setFinished(false)
+  }
+
+  if (difficulty === null) {
+    return (
+      <section className={s.card}>
+        <p className={s.eyebrow}>Quiz de {QUESTIONS_PER_QUIZ} questions</p>
+        <h2 className={s.introTitle}>Choisissez votre difficulté</h2>
+        <p className={s.intro}>
+          Les questions sont identiques dans les deux niveaux. Seules les propositions de réponse changent.
+        </p>
+        <div className={s.difficultyGrid}>
+          {DIFFICULTIES.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className={s.difficulty}
+              onClick={() => start(option.id)}
+            >
+              <span className={s.difficultyLabel}>{option.label}</span>
+              <span className={s.difficultyDescription}>{option.description}</span>
+              <span className={s.difficultyAction}>Commencer</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  const total = questions.length
+  const difficultyLabel = difficulty === 'easy' ? 'Facile' : 'Difficile'
+
   if (finished) {
     const percent = Math.round((score / total) * 100)
     return (
       <section className={s.card} aria-live="polite">
-        <p className={s.eyebrow}>Résultat</p>
+        <p className={s.eyebrow}>Résultat · Niveau {difficultyLabel}</p>
         <p className={s.score}>
           {score}
           <span className={s.scoreTotal}> / {total}</span>
         </p>
         <p className={s.percent}>{percent} % de bonnes réponses</p>
         <div className={s.actions}>
-          <button type="button" className={s.primary} onClick={restart}>
+          <button type="button" className={s.primary} onClick={() => start(difficulty)}>
             Recommencer
+          </button>
+          <button type="button" className={s.secondary} onClick={changeDifficulty}>
+            Changer de difficulté
           </button>
         </div>
       </section>
@@ -64,6 +115,7 @@ export function Quiz({ pool }: Props) {
   }
 
   const current = questions[index]
+  const answers = current.answers[difficulty]
   const answered = selected !== null
   const isLast = index === total - 1
 
@@ -88,7 +140,9 @@ export function Quiz({ pool }: Props) {
         <span>
           Question {index + 1} / {total}
         </span>
-        <span>Score : {score}</span>
+        <span>
+          {difficultyLabel} · Score : {score}
+        </span>
       </div>
       <div
         className={s.progressTrack}
@@ -97,13 +151,16 @@ export function Quiz({ pool }: Props) {
         aria-valuemax={total}
         aria-valuenow={index + (answered ? 1 : 0)}
       >
-        <div className={s.progressBar} style={{ width: `${((index + (answered ? 1 : 0)) / total) * 100}%` }} />
+        <div
+          className={s.progressBar}
+          style={{ width: `${((index + (answered ? 1 : 0)) / total) * 100}%` }}
+        />
       </div>
 
       <h2 className={s.question}>{current.question}</h2>
 
       <ul className={s.answers}>
-        {current.answers.map((answer, i) => {
+        {answers.map((answer, i) => {
           const isCorrect = i === current.correctAnswer
           const state = !answered ? '' : isCorrect ? s.correct : i === selected ? s.wrong : s.dimmed
           return (
@@ -131,7 +188,7 @@ export function Quiz({ pool }: Props) {
           >
             {selected === current.correctAnswer
               ? 'Bonne réponse !'
-              : `Mauvaise réponse. La bonne réponse était : ${current.answers[current.correctAnswer]}`}
+              : `Mauvaise réponse. La bonne réponse était : ${answers[current.correctAnswer]}`}
           </p>
           <button type="button" className={s.primary} onClick={next} autoFocus>
             {isLast ? 'Voir mon score' : 'Question suivante'}

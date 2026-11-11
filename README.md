@@ -1,12 +1,12 @@
 # examen-civique-CSP
 
-Multiple-choice quiz for the civic exam, built with Next.js. Static app: no backend. Each run (page load or "Recommencer") draws 40 random questions without repeats from the dataset.
+Multiple-choice quiz for the civic exam, built with Next.js. Static app: no backend. Before each run, the user chooses a difficulty level. Each run draws 40 random questions without repeats from the dataset.
 
 ## Questions
 
-Questions live in `data/questions.json`:
+Questions and easy answers live in `data/questions.json`. Alternative hard answers live in `data/hard-answers.json`.
 
-The dataset contains 191 supplied questions about French republican values, symbols, secularism, institutions, elections, local government, the European Union, rights and duties, justice, environmental responsibility, history, geography, culture, everyday procedures, employment, healthcare, and education. The questions retain the supplied order across the five batches (37, 46, 30, 47, and 31 questions), including the two supplied variants about compulsory education (IDs 186 and 189). Each question has four answer choices written in simple French (A2–B1), with one correct answer. Correct answers are distributed across all four positions.
+The dataset contains 191 supplied questions about French republican values, symbols, secularism, institutions, elections, local government, the European Union, rights and duties, justice, environmental responsibility, history, geography, culture, everyday procedures, employment, healthcare, and education. Both difficulty levels use these same questions and the same correct answer. Easy mode retains the original choices; hard mode uses plausible, closely related distractors. The questions retain the supplied order across the five batches (37, 46, 30, 47, and 31 questions), including the two supplied variants about compulsory education (IDs 186 and 189). Correct answers are distributed across all four positions.
 
 Civic reference: [Symbols and founding texts of the French Republic — Élysée](https://www.elysee.fr/la-presidence/les-symboles-de-la-republique-francaise).
 
@@ -34,8 +34,10 @@ Practical references: Service Public guidance on [minimum working age](https://w
 - `answers`: exactly 4 non-empty strings.
 - `correctAnswer`: 0-based index of the correct answer (0–3).
 - `id`: unique number.
+- `data/hard-answers.json` must contain one matching `id` and four answers for every question, in the same order.
+- The correct answer text must remain at the same index in both difficulty levels.
 
-The file is validated in `lib/questions.ts` and bundled at build time, so a malformed file fails `pnpm build`. Rebuild the app or image after you edit it.
+Both files are validated and cross-checked in `lib/questions.ts` at module load, so malformed, missing, reordered, or mismatched answers fail `pnpm build`. Rebuild the app or image after editing either file.
 
 ## Development
 

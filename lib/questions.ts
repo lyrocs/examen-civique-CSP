@@ -1,12 +1,20 @@
 import { z } from 'zod'
+import hardData from '@/data/hard-answers.json'
 import data from '@/data/questions.json'
 
 export const ANSWERS_PER_QUESTION = 4
 
-const QuestionSchema = z.object({
+const AnswerSetSchema = z
+  .array(z.string().trim().min(1))
+  .length(ANSWERS_PER_QUESTION)
+  .refine((answers) => new Set(answers).size === answers.length, {
+    message: 'answers must be unique within a question',
+  })
+
+const BaseQuestionSchema = z.object({
   id: z.number().int(),
   question: z.string().trim().min(1),
-  answers: z.array(z.string().trim().min(1)).length(ANSWERS_PER_QUESTION),
+  answers: AnswerSetSchema,
   /** 0-based index into `answers` of the single correct answer. */
   correctAnswer: z
     .number()
@@ -17,15 +25,54 @@ const QuestionSchema = z.object({
 
 const QuestionsFileSchema = z.object({
   questions: z
-    .array(QuestionSchema)
+    .array(BaseQuestionSchema)
     .min(1)
     .refine((list) => new Set(list.map((q) => q.id)).size === list.length, {
       message: 'question ids must be unique',
     }),
 })
 
-export type Question = z.infer<typeof QuestionSchema>
+const HardAnswersFileSchema = z.object({
+  questions: z
+    .array(z.object({ id: z.number().int(), answers: AnswerSetSchema }))
+    .min(1)
+    .refine((list) => new Set(list.map((q) => q.id)).size === list.length, {
+      message: 'hard-answer question ids must be unique',
+    }),
+})
 
-// Parsed at module load: a malformed data/questions.json fails `next build`
-// instead of shipping a broken quiz.
-export const questions: Question[] = QuestionsFileSchema.parse(data).questions
+export type Difficulty = 'easy' | 'hard'
+export type Question = Omit<z.infer<typeof BaseQuestionSchema>, 'answers'> & {
+  answers: Record<Difficulty, string[]>
+}
+
+// Parsed at module load: malformed or misaligned data fails `next build`
+// instead of shipping a quiz with the wrong answer key.
+const baseQuestions = QuestionsFileSchema.parse(data).questions
+const hardAnswerSets = HardAnswersFileSchema.parse(hardData).questions
+
+if (baseQuestions.length !== hardAnswerSets.length) {
+  throw new Error('easy and hard question sets must have the same length')
+}
+
+export const questions: Question[] = baseQuestions.map((question, index) => {
+  const hard = hardAnswerSets[index]
+
+  if (hard.id !== question.id) {
+    throw new Error(`hard answers are misaligned at question ${question.id}`)
+  }
+
+  if (hard.answers[question.correctAnswer] !== question.answers[question.correctAnswer]) {
+    throw new Error(`hard answers changed the correct answer for question ${question.id}`)
+  }
+
+  return {
+    id: question.id,
+    question: question.question,
+    correctAnswer: question.correctAnswer,
+    answers: {
+      easy: question.answers,
+      hard: hard.answers,
+    },
+  }
+})
