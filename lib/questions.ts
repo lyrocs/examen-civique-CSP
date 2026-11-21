@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import hardData from '@/data/hard-answers.json'
 import data from '@/data/questions.json'
+import residentHistory from '@/data/resident-history.json'
+import residentInstitutions from '@/data/resident-institutions.json'
+import residentPrinciples from '@/data/resident-principles.json'
+import residentRights from '@/data/resident-rights.json'
+import residentSociety from '@/data/resident-society.json'
 
 export const ANSWERS_PER_QUESTION = 4
 
@@ -45,6 +50,14 @@ export type Difficulty = 'easy' | 'hard'
 export type Question = Omit<z.infer<typeof BaseQuestionSchema>, 'answers'> & {
   answers: Record<Difficulty, string[]>
 }
+export type QuestionnaireId = 'resident' | 'pluriannual'
+export type Questionnaire = {
+  id: QuestionnaireId
+  label: string
+  description: string
+  hasHardAnswers: boolean
+  questions: Question[]
+}
 
 // Parsed at module load: malformed or misaligned data fails `next build`
 // instead of shipping a quiz with the wrong answer key.
@@ -76,3 +89,42 @@ export const questions: Question[] = baseQuestions.map((question, index) => {
     },
   }
 })
+
+const residentData = [
+  residentPrinciples,
+  residentInstitutions,
+  residentRights,
+  residentHistory,
+  residentSociety,
+]
+
+const residentBaseQuestions = QuestionsFileSchema.parse({
+  questions: residentData.flatMap((section) => section.questions),
+}).questions
+
+export const residentQuestions: Question[] = residentBaseQuestions.map((question) => ({
+  id: question.id,
+  question: question.question,
+  correctAnswer: question.correctAnswer,
+  answers: {
+    easy: question.answers,
+    hard: question.answers,
+  },
+}))
+
+export const questionnaires: Questionnaire[] = [
+  {
+    id: 'resident',
+    label: 'Carte de résident',
+    description: 'Les 209 questions de connaissance du questionnaire Carte de résident.',
+    hasHardAnswers: false,
+    questions: residentQuestions,
+  },
+  {
+    id: 'pluriannual',
+    label: 'Carte de séjour pluriannuelle',
+    description: 'Les 191 questions du questionnaire Carte de séjour pluriannuelle.',
+    hasHardAnswers: true,
+    questions,
+  },
+]

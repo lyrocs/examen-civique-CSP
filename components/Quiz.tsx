@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import type { Difficulty, Question } from '@/lib/questions'
+import type { Difficulty, Question, Questionnaire } from '@/lib/questions'
 import s from './Quiz.module.css'
 
 const LETTERS = ['A', 'B', 'C', 'D']
@@ -35,9 +35,10 @@ function pickRandom(pool: Question[], count: number): Question[] {
   return copy.slice(0, n)
 }
 
-type Props = { pool: Question[] }
+type Props = { questionnaires: Questionnaire[] }
 
-export function Quiz({ pool }: Props) {
+export function Quiz({ questionnaires }: Props) {
+  const [questionnaire, setQuestionnaire] = useState<Questionnaire | null>(null)
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null)
   const [questions, setQuestions] = useState<Question[]>([])
   const [index, setIndex] = useState(0)
@@ -45,13 +46,19 @@ export function Quiz({ pool }: Props) {
   const [score, setScore] = useState(0)
   const [finished, setFinished] = useState(false)
 
-  function start(nextDifficulty: Difficulty) {
-    setQuestions(pickRandom(pool, QUESTIONS_PER_QUIZ))
+  function start(nextQuestionnaire: Questionnaire, nextDifficulty: Difficulty) {
+    setQuestions(pickRandom(nextQuestionnaire.questions, QUESTIONS_PER_QUIZ))
+    setQuestionnaire(nextQuestionnaire)
     setDifficulty(nextDifficulty)
     setIndex(0)
     setSelected(null)
     setScore(0)
     setFinished(false)
+  }
+
+  function chooseQuestionnaire(nextQuestionnaire: Questionnaire) {
+    setQuestionnaire(nextQuestionnaire)
+    if (!nextQuestionnaire.hasHardAnswers) start(nextQuestionnaire, 'easy')
   }
 
   function changeDifficulty() {
@@ -61,6 +68,37 @@ export function Quiz({ pool }: Props) {
     setSelected(null)
     setScore(0)
     setFinished(false)
+  }
+
+  function changeQuestionnaire() {
+    setQuestionnaire(null)
+    changeDifficulty()
+  }
+
+  if (questionnaire === null) {
+    return (
+      <section className={s.card}>
+        <p className={s.eyebrow}>Quiz de {QUESTIONS_PER_QUIZ} questions</p>
+        <h2 className={s.introTitle}>Choisissez votre questionnaire</h2>
+        <p className={s.intro}>Chaque quiz tire 40 questions au hasard, sans répétition.</p>
+        <div className={s.difficultyGrid}>
+          {questionnaires.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className={s.difficulty}
+              onClick={() => chooseQuestionnaire(option)}
+            >
+              <span className={s.difficultyLabel}>{option.label}</span>
+              <span className={s.difficultyDescription}>{option.description}</span>
+              <span className={s.difficultyAction}>
+                {option.hasHardAnswers ? 'Choisir le niveau' : 'Commencer'}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+    )
   }
 
   if (difficulty === null) {
@@ -77,7 +115,7 @@ export function Quiz({ pool }: Props) {
               key={option.id}
               type="button"
               className={s.difficulty}
-              onClick={() => start(option.id)}
+              onClick={() => start(questionnaire, option.id)}
             >
               <span className={s.difficultyLabel}>{option.label}</span>
               <span className={s.difficultyDescription}>{option.description}</span>
@@ -91,23 +129,35 @@ export function Quiz({ pool }: Props) {
 
   const total = questions.length
   const difficultyLabel = difficulty === 'easy' ? 'Facile' : 'Difficile'
+  const resultLabel = questionnaire.hasHardAnswers
+    ? `${questionnaire.label} · Niveau ${difficultyLabel}`
+    : questionnaire.label
 
   if (finished) {
     const percent = Math.round((score / total) * 100)
     return (
       <section className={s.card} aria-live="polite">
-        <p className={s.eyebrow}>Résultat · Niveau {difficultyLabel}</p>
+        <p className={s.eyebrow}>Résultat · {resultLabel}</p>
         <p className={s.score}>
           {score}
           <span className={s.scoreTotal}> / {total}</span>
         </p>
         <p className={s.percent}>{percent} % de bonnes réponses</p>
         <div className={s.actions}>
-          <button type="button" className={s.primary} onClick={() => start(difficulty)}>
+          <button
+            type="button"
+            className={s.primary}
+            onClick={() => start(questionnaire, difficulty)}
+          >
             Recommencer
           </button>
-          <button type="button" className={s.secondary} onClick={changeDifficulty}>
-            Changer de difficulté
+          {questionnaire.hasHardAnswers && (
+            <button type="button" className={s.secondary} onClick={changeDifficulty}>
+              Changer de difficulté
+            </button>
+          )}
+          <button type="button" className={s.secondary} onClick={changeQuestionnaire}>
+            Changer de questionnaire
           </button>
         </div>
       </section>
@@ -141,7 +191,8 @@ export function Quiz({ pool }: Props) {
           Question {index + 1} / {total}
         </span>
         <span>
-          {difficultyLabel} · Score : {score}
+          {questionnaire.label}
+          {questionnaire.hasHardAnswers ? ` · ${difficultyLabel}` : ''} · Score : {score}
         </span>
       </div>
       <div
