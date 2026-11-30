@@ -7,6 +7,13 @@ import s from './Quiz.module.css'
 const LETTERS = ['A', 'B', 'C', 'D']
 const QUESTIONS_PER_QUIZ = 40
 
+type QuizMode = 'forty' | 'all'
+
+const QUIZ_MODES: Array<{ id: QuizMode; label: string }> = [
+  { id: 'forty', label: '40 questions' },
+  { id: 'all', label: 'Toutes les questions' },
+]
+
 const DIFFICULTIES: Array<{
   id: Difficulty
   label: string
@@ -39,6 +46,7 @@ type Props = { questionnaires: Questionnaire[] }
 
 export function Quiz({ questionnaires }: Props) {
   const [questionnaire, setQuestionnaire] = useState<Questionnaire | null>(null)
+  const [mode, setMode] = useState<QuizMode | null>(null)
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null)
   const [questions, setQuestions] = useState<Question[]>([])
   const [index, setIndex] = useState(0)
@@ -46,9 +54,16 @@ export function Quiz({ questionnaires }: Props) {
   const [score, setScore] = useState(0)
   const [finished, setFinished] = useState(false)
 
-  function start(nextQuestionnaire: Questionnaire, nextDifficulty: Difficulty) {
-    setQuestions(pickRandom(nextQuestionnaire.questions, QUESTIONS_PER_QUIZ))
+  function start(
+    nextQuestionnaire: Questionnaire,
+    nextMode: QuizMode,
+    nextDifficulty: Difficulty,
+  ) {
+    const questionCount =
+      nextMode === 'all' ? nextQuestionnaire.questions.length : QUESTIONS_PER_QUIZ
+    setQuestions(pickRandom(nextQuestionnaire.questions, questionCount))
     setQuestionnaire(nextQuestionnaire)
+    setMode(nextMode)
     setDifficulty(nextDifficulty)
     setIndex(0)
     setSelected(null)
@@ -58,7 +73,12 @@ export function Quiz({ questionnaires }: Props) {
 
   function chooseQuestionnaire(nextQuestionnaire: Questionnaire) {
     setQuestionnaire(nextQuestionnaire)
-    if (!nextQuestionnaire.hasHardAnswers) start(nextQuestionnaire, 'easy')
+  }
+
+  function chooseMode(nextMode: QuizMode) {
+    if (questionnaire === null) return
+    setMode(nextMode)
+    if (!questionnaire.hasHardAnswers) start(questionnaire, nextMode, 'easy')
   }
 
   function changeDifficulty() {
@@ -70,17 +90,24 @@ export function Quiz({ questionnaires }: Props) {
     setFinished(false)
   }
 
+  function changeMode() {
+    setMode(null)
+    changeDifficulty()
+  }
+
   function changeQuestionnaire() {
     setQuestionnaire(null)
-    changeDifficulty()
+    changeMode()
   }
 
   if (questionnaire === null) {
     return (
       <section className={s.card}>
-        <p className={s.eyebrow}>Quiz de {QUESTIONS_PER_QUIZ} questions</p>
+        <p className={s.eyebrow}>Quiz d’entraînement</p>
         <h2 className={s.introTitle}>Choisissez votre questionnaire</h2>
-        <p className={s.intro}>Chaque quiz tire 40 questions au hasard, sans répétition.</p>
+        <p className={s.intro}>
+          Vous pourrez ensuite répondre à 40 questions au hasard ou parcourir toutes les questions.
+        </p>
         <div className={s.difficultyGrid}>
           {questionnaires.map((option) => (
             <button
@@ -91,8 +118,36 @@ export function Quiz({ questionnaires }: Props) {
             >
               <span className={s.difficultyLabel}>{option.label}</span>
               <span className={s.difficultyDescription}>{option.description}</span>
+              <span className={s.difficultyAction}>Choisir le mode</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  if (mode === null) {
+    return (
+      <section className={s.card}>
+        <p className={s.eyebrow}>{questionnaire.label}</p>
+        <h2 className={s.introTitle}>Choisissez votre mode</h2>
+        <p className={s.intro}>Les questions sont tirées au hasard, sans répétition.</p>
+        <div className={s.difficultyGrid}>
+          {QUIZ_MODES.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className={s.difficulty}
+              onClick={() => chooseMode(option.id)}
+            >
+              <span className={s.difficultyLabel}>{option.label}</span>
+              <span className={s.difficultyDescription}>
+                {option.id === 'all'
+                  ? `Parcourir les ${questionnaire.questions.length} questions de ce questionnaire.`
+                  : 'Une série de 40 questions renouvelée à chaque essai.'}
+              </span>
               <span className={s.difficultyAction}>
-                {option.hasHardAnswers ? 'Choisir le niveau' : 'Commencer'}
+                {questionnaire.hasHardAnswers ? 'Choisir le niveau' : 'Commencer'}
               </span>
             </button>
           ))}
@@ -104,7 +159,9 @@ export function Quiz({ questionnaires }: Props) {
   if (difficulty === null) {
     return (
       <section className={s.card}>
-        <p className={s.eyebrow}>Quiz de {QUESTIONS_PER_QUIZ} questions</p>
+        <p className={s.eyebrow}>
+          {questionnaire.label} · {mode === 'all' ? 'Toutes les questions' : '40 questions'}
+        </p>
         <h2 className={s.introTitle}>Choisissez votre difficulté</h2>
         <p className={s.intro}>
           Les questions sont identiques dans les deux niveaux. Seules les propositions de réponse changent.
@@ -115,7 +172,7 @@ export function Quiz({ questionnaires }: Props) {
               key={option.id}
               type="button"
               className={s.difficulty}
-              onClick={() => start(questionnaire, option.id)}
+              onClick={() => start(questionnaire, mode, option.id)}
             >
               <span className={s.difficultyLabel}>{option.label}</span>
               <span className={s.difficultyDescription}>{option.description}</span>
@@ -129,9 +186,10 @@ export function Quiz({ questionnaires }: Props) {
 
   const total = questions.length
   const difficultyLabel = difficulty === 'easy' ? 'Facile' : 'Difficile'
-  const resultLabel = questionnaire.hasHardAnswers
-    ? `${questionnaire.label} · Niveau ${difficultyLabel}`
-    : questionnaire.label
+  const modeLabel = mode === 'all' ? 'Toutes les questions' : '40 questions'
+  const resultLabel = `${questionnaire.label} · ${modeLabel}${
+    questionnaire.hasHardAnswers ? ` · Niveau ${difficultyLabel}` : ''
+  }`
 
   if (finished) {
     const percent = Math.round((score / total) * 100)
@@ -147,7 +205,7 @@ export function Quiz({ questionnaires }: Props) {
           <button
             type="button"
             className={s.primary}
-            onClick={() => start(questionnaire, difficulty)}
+            onClick={() => start(questionnaire, mode, difficulty)}
           >
             Recommencer
           </button>
@@ -156,6 +214,9 @@ export function Quiz({ questionnaires }: Props) {
               Changer de difficulté
             </button>
           )}
+          <button type="button" className={s.secondary} onClick={changeMode}>
+            Changer de mode
+          </button>
           <button type="button" className={s.secondary} onClick={changeQuestionnaire}>
             Changer de questionnaire
           </button>

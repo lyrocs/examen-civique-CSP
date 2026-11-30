@@ -1,6 +1,6 @@
 # examen-civique-CSP
 
-Multiple-choice quiz for the civic exam, built with Next.js. Static app: no backend. The user first chooses between the Carte de résident and Carte de séjour pluriannuelle questionnaires. Each run draws 40 random questions without repeats from the selected dataset.
+Multiple-choice quiz for the civic exam, built with Next.js. Static app: no backend. The user first chooses between the Carte de résident and Carte de séjour pluriannuelle questionnaires, then runs either a random 40-question quiz or a quiz containing every question from the selected dataset.
 
 ## Questions
 
